@@ -28,6 +28,8 @@ wheels/
 
 # Products database
 products.json
+products.json.backup
+products.db
 
 # IDE
 .vscode/

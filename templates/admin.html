@@ -8,6 +8,14 @@
         <div class="col-12">
             <h1 class="display-4 fw-bold">Product Management</h1>
             <p class="lead text-muted">Add and manage your tech products</p>
+            <div class="btn-group" role="group">
+                <a href="{{ url_for('bulk_import') }}" class="btn btn-success">
+                    <i class="bi bi-box-seam me-2"></i>Bulk Import Products
+                </a>
+                <a href="{{ url_for('admin_logout') }}" class="btn btn-outline-danger">
+                    <i class="bi bi-box-arrow-right me-2"></i>Logout
+                </a>
+            </div>
         </div>
     </div>
 

@@ -7,6 +7,7 @@ from functools import wraps
 import requests
 from bs4 import BeautifulSoup
 import re
+import sqlite3
 
 # Load environment variables
 load_dotenv()
@@ -19,24 +20,144 @@ ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
 ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'admin')
 ADMIN_SECRET_PATH = os.getenv('ADMIN_SECRET_PATH', 'admin')
 
-# Products JSON file path
-PRODUCTS_FILE = 'products.json'
+# Database file path
+DATABASE_FILE = 'products.db'
 
-# Load products from JSON file
-def load_products():
-    if os.path.exists(PRODUCTS_FILE):
-        with open(PRODUCTS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return []
+# Initialize database
+def init_db():
+    conn = sqlite3.connect(DATABASE_FILE)
+    cursor = conn.cursor()
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            price TEXT NOT NULL,
+            rating REAL NOT NULL,
+            reviews INTEGER NOT NULL,
+            image TEXT NOT NULL,
+            description TEXT NOT NULL,
+            category TEXT NOT NULL,
+            amazon_link TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    
+    conn.commit()
+    conn.close()
+    
+    # Migrate from JSON if exists
+    migrate_from_json()
 
-# Save products to JSON file
-def save_products(products):
-    with open(PRODUCTS_FILE, 'w', encoding='utf-8') as f:
-        json.dump(products, f, indent=2, ensure_ascii=False)
+# Migrate existing JSON data to SQLite
+def migrate_from_json():
+    json_file = 'products.json'
+    if os.path.exists(json_file):
+        try:
+            with open(json_file, 'r', encoding='utf-8') as f:
+                products = json.load(f)
+            
+            if products:
+                conn = sqlite3.connect(DATABASE_FILE)
+                cursor = conn.cursor()
+                
+                # Check if we already have data
+                cursor.execute('SELECT COUNT(*) FROM products')
+                count = cursor.fetchone()[0]
+                
+                if count == 0:
+                    # Migrate data
+                    for product in products:
+                        cursor.execute('''
+                            INSERT INTO products (name, price, rating, reviews, image, description, category, amazon_link)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        ''', (
+                            product['name'],
+                            product['price'],
+                            product['rating'],
+                            product['reviews'],
+                            product['image'],
+                            product['description'],
+                            product['category'],
+                            product['amazon_link']
+                        ))
+                    
+                    conn.commit()
+                    print(f"Migrated {len(products)} products from JSON to SQLite")
+                
+                conn.close()
+                
+                # Backup and remove JSON file
+                os.rename(json_file, json_file + '.backup')
+        except Exception as e:
+            print(f"Migration error: {e}")
 
-# Get products (load from file)
+# Database helper functions
+def get_db():
+    conn = sqlite3.connect(DATABASE_FILE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
 def get_products():
-    return load_products()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT * FROM products ORDER BY created_at DESC')
+    rows = cursor.fetchall()
+    conn.close()
+    
+    # Convert to list of dicts
+    return [dict(row) for row in rows]
+
+def get_product_by_id(product_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT * FROM products WHERE id = ?', (product_id,))
+    row = cursor.fetchone()
+    conn.close()
+    
+    return dict(row) if row else None
+
+def add_product(product_data):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    cursor.execute('''
+        INSERT INTO products (name, price, rating, reviews, image, description, category, amazon_link)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        product_data['name'],
+        product_data['price'],
+        product_data['rating'],
+        product_data['reviews'],
+        product_data['image'],
+        product_data['description'],
+        product_data['category'],
+        product_data['amazon_link']
+    ))
+    
+    conn.commit()
+    product_id = cursor.lastrowid
+    conn.close()
+    
+    return product_id
+
+def delete_product(product_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('DELETE FROM products WHERE id = ?', (product_id,))
+    conn.commit()
+    conn.close()
+
+def get_products_count():
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT COUNT(*) FROM products')
+    count = cursor.fetchone()[0]
+    conn.close()
+    return count
+
+# Initialize database on startup
+init_db()
 
 # Admin authentication decorator
 def admin_required(f):
@@ -48,7 +169,7 @@ def admin_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
-tech_products = get_products()
+# Database is now initialized
 
 def detect_category(name, description):
     """Detect product category based on name and description"""
@@ -124,8 +245,7 @@ def products():
 
 @app.route('/product/<int:product_id>')
 def product_detail(product_id):
-    products = get_products()
-    product = next((p for p in products if p['id'] == product_id), None)
+    product = get_product_by_id(product_id)
     if not product:
         flash('Product not found', 'error')
         return redirect(url_for('products'))
@@ -366,14 +486,8 @@ def admin():
 @app.route(f'/{ADMIN_SECRET_PATH}/add', methods=['POST'])
 @admin_required
 def admin_add_product():
-    products = get_products()
-    
-    # Get the next ID
-    next_id = max([p['id'] for p in products], default=0) + 1
-    
     # Create new product
-    new_product = {
-        'id': next_id,
+    product_data = {
         'name': request.form['name'],
         'price': request.form['price'],
         'rating': float(request.form['rating']),
@@ -384,8 +498,7 @@ def admin_add_product():
         'amazon_link': request.form['amazon_link']
     }
     
-    products.append(new_product)
-    save_products(products)
+    add_product(product_data)
     
     flash('Product added successfully!', 'success')
     return redirect(url_for('admin'))
@@ -393,19 +506,139 @@ def admin_add_product():
 @app.route(f'/{ADMIN_SECRET_PATH}/delete/<int:product_id>', methods=['POST'])
 @admin_required
 def admin_delete_product(product_id):
-    products = get_products()
-    products = [p for p in products if p['id'] != product_id]
-    save_products(products)
+    delete_product(product_id)
     
     flash('Product deleted successfully!', 'success')
     return redirect(url_for('admin'))
+
+@app.route(f'/{ADMIN_SECRET_PATH}/bulk-import', methods=['GET', 'POST'])
+@admin_required
+def bulk_import():
+    if request.method == 'POST':
+        # Get selected products to import
+        selected_products = request.form.getlist('selected_products')
+        if selected_products:
+            for product_json in selected_products:
+                product_data = json.loads(product_json)
+                add_product(product_data)
+            
+            flash(f'Successfully imported {len(selected_products)} products!', 'success')
+            return redirect(url_for('admin'))
+    
+    return render_template('bulk_import.html')
+
+@app.route(f'/{ADMIN_SECRET_PATH}/extract-bulk', methods=['POST'])
+@admin_required
+def extract_bulk_products():
+    """Extract multiple products from Amazon category page"""
+    try:
+        html_content = request.json.get('html')
+        if not html_content:
+            return jsonify({'error': 'No HTML content provided'}), 400
+        
+        # Parse HTML
+        soup = BeautifulSoup(html_content, 'html.parser')
+        
+        # Find all product containers
+        products = []
+        
+        # Amazon uses different selectors for product listings
+        product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
+        
+        if not product_containers:
+            # Try alternative selector
+            product_containers = soup.find_all('div', {'class': 's-result-item'})
+        
+        for container in product_containers[:20]:  # Limit to first 20 products
+            try:
+                product_data = {}
+                
+                # Product Name
+                title_elem = container.find('h2') or container.find('span', {'class': 'a-text-normal'})
+                if title_elem:
+                    product_data['name'] = title_elem.get_text().strip()
+                
+                # Price
+                price_whole = container.find('span', {'class': 'a-price-whole'})
+                price_fraction = container.find('span', {'class': 'a-price-fraction'})
+                
+                if price_whole:
+                    whole = price_whole.get_text().strip().replace('.', '')
+                    fraction = price_fraction.get_text().strip() if price_fraction else '00'
+                    product_data['price'] = f"£{whole}.{fraction}"
+                
+                # Rating
+                rating_elem = container.find('span', {'class': 'a-icon-alt'})
+                if rating_elem:
+                    rating_text = rating_elem.get_text().strip()
+                    rating_match = re.search(r'(\d+\.?\d*)', rating_text)
+                    if rating_match:
+                        product_data['rating'] = float(rating_match.group(1))
+                else:
+                    product_data['rating'] = 4.5  # Default
+                
+                # Review count
+                review_elem = container.find('span', {'class': 'a-size-base'})
+                if review_elem:
+                    review_text = review_elem.get_text().strip()
+                    review_match = re.search(r'([\d,]+)', review_text)
+                    if review_match:
+                        product_data['reviews'] = int(review_match.group(1).replace(',', ''))
+                
+                if 'reviews' not in product_data:
+                    product_data['reviews'] = 100  # Default
+                
+                # Image
+                img_elem = container.find('img', {'class': 's-image'})
+                if img_elem:
+                    img_url = img_elem.get('src')
+                    # Try to get higher resolution
+                    if img_url and '_AC_' in img_url:
+                        img_url = re.sub(r'_AC_.*?_', '_AC_SL500_', img_url)
+                    product_data['image'] = img_url
+                
+                # Amazon Link
+                link_elem = container.find('a', {'class': 'a-link-normal'})
+                if link_elem:
+                    href = link_elem.get('href')
+                    if href:
+                        if href.startswith('/'):
+                            product_data['amazon_link'] = f"https://www.amazon.co.uk{href}"
+                        else:
+                            product_data['amazon_link'] = href
+                
+                # Description (use product name for now)
+                if 'name' in product_data:
+                    product_data['description'] = product_data['name'][:200]
+                
+                # Auto-detect category
+                if 'name' in product_data and 'description' in product_data:
+                    category = detect_category(product_data['name'], product_data['description'])
+                    product_data['category'] = category or 'Car Accessories'
+                
+                # Only add if we have essential data
+                if 'name' in product_data and 'amazon_link' in product_data and 'image' in product_data:
+                    products.append(product_data)
+                    
+            except Exception as e:
+                # Skip products that fail to parse
+                continue
+        
+        if products:
+            return jsonify({'success': True, 'products': products, 'count': len(products)})
+        else:
+            return jsonify({'error': 'No products found in HTML. Make sure you copied the full page source.'}), 400
+            
+    except Exception as e:
+        return jsonify({'error': f'Error parsing products: {str(e)}'}), 400
 
 @app.route('/debug')
 def debug():
     products = get_products()
     return {
-        'total_products': len(products),
-        'products': products
+        'total_products': get_products_count(),
+        'products': products,
+        'database': DATABASE_FILE
     }
 
 if __name__ == '__main__':

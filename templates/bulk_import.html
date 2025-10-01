@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Import - Admin{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1 class="display-5 fw-bold">Bulk Import Products</h1>
+            <p class="lead text-muted">Import multiple products at once from an Amazon category page</p>
+            <a href="{{ url_for('admin') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-2"></i>Back to Admin
+            </a>
+        </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info">
+                <h5 class="alert-heading"><i class="bi bi-info-circle me-2"></i>How to Bulk Import</h5>
+                <ol class="mb-0">
+                    <li>Go to an Amazon UK category page (e.g., Car Electronics, Headphones, etc.)</li>
+                    <li>Press <kbd>Ctrl+U</kbd> (or <kbd>Cmd+Option+U</kbd> on Mac) to view page source</li>
+                    <li>Press <kbd>Ctrl+A</kbd> to select all, then <kbd>Ctrl+C</kbd> to copy</li>
+                    <li>Paste the HTML into the box below</li>
+                    <li>Click "Extract Products" to scan for products</li>
+                    <li>Review the products and select which ones to import</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <!-- HTML Input -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="bi bi-code-square me-2"></i>Step 1: Paste HTML</h4>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="html-content" class="form-label">Amazon Category Page HTML</label>
+                        <textarea class="form-control font-monospace" id="html-content" rows="8" 
+                                  placeholder="Paste the entire HTML source code here..."></textarea>
+                        <small class="text-muted">The page source should contain product listings</small>
+                    </div>
+                    <button type="button" class="btn btn-success btn-lg" onclick="extractProducts()">
+                        <i class="bi bi-box-seam me-2"></i>Extract Products
+                    </button>
+                    <div id="extract-status" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Preview -->
+    <div class="row" id="products-section" style="display: none;">
+        <div class="col-12">
+            <form method="POST">
+                <div class="card shadow">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0"><i class="bi bi-check2-square me-2"></i>Step 2: Select Products to Import</h4>
+                        <button type="button" class="btn btn-light btn-sm" onclick="toggleAllProducts()">
+                            <i class="bi bi-check-all me-1"></i>Toggle All
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div id="products-list"></div>
+                    </div>
+                    <div class="card-footer">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-download me-2"></i>Import Selected Products
+                        </button>
+                        <span id="selected-count" class="ms-3 text-muted"></span>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function extractProducts() {
+    const html = document.getElementById('html-content').value;
+    const statusDiv = document.getElementById('extract-status');
+    
+    if (!html || html.length < 100) {
+        statusDiv.innerHTML = '<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>Please paste the HTML content first</div>';
+        return;
+    }
+    
+    statusDiv.innerHTML = '<div class="alert alert-info"><span class="spinner-border spinner-border-sm me-2"></span>Extracting products from HTML...</div>';
+    
+    fetch('{{ url_for("extract_bulk_products") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ html: html })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.products) {
+            displayProducts(data.products);
+            statusDiv.innerHTML = `<div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>Found ${data.count} products! Review and select below.</div>`;
+            document.getElementById('products-section').style.display = 'block';
+            document.getElementById('products-section').scrollIntoView({ behavior: 'smooth' });
+        } else {
+            statusDiv.innerHTML = `<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>${data.error || 'Failed to extract products'}</div>`;
+        }
+    })
+    .catch(error => {
+        statusDiv.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>Error processing HTML. Make sure you pasted the complete page source.</div>';
+    });
+}
+
+function displayProducts(products) {
+    const container = document.getElementById('products-list');
+    container.innerHTML = '';
+    
+    products.forEach((product, index) => {
+        const productHtml = `
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-1">
+                            <div class="form-check">
+                                <input class="form-check-input product-checkbox" type="checkbox" 
+                                       name="selected_products" value='${JSON.stringify(product)}' 
+                                       id="product-${index}" checked onchange="updateCount()">
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <img src="${product.image}" class="img-fluid rounded" alt="${product.name}">
+                        </div>
+                        <div class="col-md-9">
+                            <h6 class="fw-bold">${product.name}</h6>
+                            <p class="mb-2">
+                                <span class="badge bg-primary">${product.category}</span>
+                                <span class="text-success fw-bold ms-2">${product.price}</span>
+                                <span class="text-warning ms-2">★ ${product.rating}</span>
+                                <span class="text-muted ms-2">(${product.reviews} reviews)</span>
+                            </p>
+                            <p class="small text-muted mb-1">${product.description.substring(0, 150)}...</p>
+                            <a href="${product.amazon_link}" target="_blank" class="small">
+                                <i class="bi bi-link-45deg"></i>View on Amazon
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        container.innerHTML += productHtml;
+    });
+    
+    updateCount();
+}
+
+function toggleAllProducts() {
+    const checkboxes = document.querySelectorAll('.product-checkbox');
+    const firstChecked = checkboxes[0]?.checked || false;
+    checkboxes.forEach(cb => cb.checked = !firstChecked);
+    updateCount();
+}
+
+function updateCount() {
+    const checked = document.querySelectorAll('.product-checkbox:checked').length;
+    document.getElementById('selected-count').textContent = `${checked} product(s) selected`;
+}
+</script>
+{% endblock %}
+

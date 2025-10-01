@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Contact Us - TechGadgetGuruUk{% endblock %}
+{% block description %}Get in touch with TechGadgetGuruUk for tech product recommendations, collaboration inquiries, or general questions about our reviews and content.{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row">
+        <div class="col-lg-8 mx-auto">
+            <div class="text-center mb-5">
+                <h1 class="display-4 fw-bold">Contact Us</h1>
+                <p class="lead text-muted">Get in touch with our team for product recommendations, collaborations, or general inquiries</p>
+            </div>
+            
+            <div class="row g-4 mb-5">
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+                            <i class="bi bi-envelope fs-4"></i>
+                        </div>
+                        <h5>Email Us</h5>
+                        <p class="text-muted">contact@techgadgetguruuk.com</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+                            <i class="bi bi-tiktok fs-4"></i>
+                        </div>
+                        <h5>Follow on TikTok</h5>
+                        <p class="text-muted">@TechGadgetGuruUk</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="bg-info text-white rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 60px; height: 60px;">
+                            <i class="bi bi-clock fs-4"></i>
+                        </div>
+                        <h5>Response Time</h5>
+                        <p class="text-muted">Within 24 hours</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-lg-8">
+                    <div class="card shadow">
+                        <div class="card-header">
+                            <h4 class="mb-0"><i class="bi bi-chat-dots me-2"></i>Send us a Message</h4>
+                        </div>
+                        <div class="card-body">
+                            <form method="POST">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label for="name" class="form-label">Full Name *</label>
+                                        <input type="text" class="form-control" id="name" name="name" required>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="email" class="form-label">Email Address *</label>
+                                        <input type="email" class="form-control" id="email" name="email" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="subject" class="form-label">Subject *</label>
+                                        <select class="form-select" id="subject" name="subject" required>
+                                            <option value="">Choose a subject</option>
+                                            <option value="Product Recommendation">Product Recommendation</option>
+                                            <option value="Collaboration">Collaboration Inquiry</option>
+                                            <option value="Review Request">Review Request</option>
+                                            <option value="General Question">General Question</option>
+                                            <option value="Technical Support">Technical Support</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="message" class="form-label">Message *</label>
+                                        <textarea class="form-control" id="message" name="message" rows="5" required placeholder="Tell us how we can help you..."></textarea>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="privacy" required>
+                                            <label class="form-check-label" for="privacy">
+                                                I agree to the <a href="{{ url_for('privacy') }}" target="_blank">Privacy Policy</a> and <a href="{{ url_for('terms') }}" target="_blank">Terms of Service</a> *
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-primary btn-lg w-100">
+                                            <i class="bi bi-send me-2"></i>Send Message
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Contact Information</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <h6><i class="bi bi-envelope me-2"></i>Email</h6>
+                                <p class="text-muted mb-0">contact@techgadgetguruuk.com</p>
+                            </div>
+                            <div class="mb-3">
+                                <h6><i class="bi bi-tiktok me-2"></i>TikTok</h6>
+                                <p class="text-muted mb-0">@TechGadgetGuruUk</p>
+                            </div>
+                            <div class="mb-3">
+                                <h6><i class="bi bi-clock me-2"></i>Response Time</h6>
+                                <p class="text-muted mb-0">Within 24 hours</p>
+                            </div>
+                            <div class="mb-3">
+                                <h6><i class="bi bi-geo-alt me-2"></i>Location</h6>
+                                <p class="text-muted mb-0">United Kingdom</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

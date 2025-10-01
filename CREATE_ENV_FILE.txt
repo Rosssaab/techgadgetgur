@@ -1,0 +1,30 @@
+==============================================================
+IMPORTANT: CREATE YOUR .env FILE NOW
+==============================================================
+
+1. Create a new file called:    .env    (in the same folder as app.py)
+
+2. Copy and paste this content into the .env file:
+
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=TechGuru2025!
+ADMIN_SECRET_PATH=secret-product-manager-xyz123
+SECRET_KEY=your-secret-key-change-this-in-production
+
+3. CUSTOMIZE IT! Change:
+   - ADMIN_USERNAME to your preferred username
+   - ADMIN_PASSWORD to a strong password
+   - ADMIN_SECRET_PATH to something random and hard to guess (e.g., my-secret-panel-abc789)
+
+4. SAVE THE FILE
+
+==============================================================
+YOUR ADMIN LOGIN URL WILL BE:
+==============================================================
+
+http://localhost:8124/secret-product-manager-xyz123/login
+
+(Replace "secret-product-manager-xyz123" with whatever you set in ADMIN_SECRET_PATH)
+
+==============================================================
+

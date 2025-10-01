@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Products - TechGadgetGuruUk{% endblock %}
+{% block description %}Browse our curated collection of tech gadgets, phone accessories, smart home devices, and gaming gear. Find the perfect tech products for your needs.{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row mb-5">
+        <div class="col-12 text-center">
+            <h1 class="display-4 fw-bold">Tech Products</h1>
+            <p class="lead text-muted">Discover the latest tech gadgets and accessories we recommend</p>
+        </div>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-6">
+                            <h5 class="mb-0">Filter Products</h5>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="btn-group w-100" role="group">
+                                <button type="button" class="btn btn-outline-primary active" data-filter="all">All</button>
+                                <button type="button" class="btn btn-outline-primary" data-filter="Car Accessories">Car</button>
+                                <button type="button" class="btn btn-outline-primary" data-filter="Electronics">Electronics</button>
+                                <button type="button" class="btn btn-outline-primary" data-filter="Accessories">Accessories</button>
+                                <button type="button" class="btn btn-outline-primary" data-filter="Audio">Audio</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Grid -->
+    <div class="row g-4" id="products-grid">
+        {% for product in products %}
+        <div class="col-lg-4 col-md-6 product-item" data-category="{{ product.category }}">
+            <div class="card h-100 shadow-sm">
+                <img src="{{ product.image }}" class="card-img-top" alt="{{ product.name }}" style="height: 250px; object-fit: cover;">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge bg-primary">{{ product.category }}</span>
+                        <div class="text-warning">
+                            {% for i in range(5) %}
+                                <i class="bi bi-star{% if i < product.rating|int %}fill{% endif %}"></i>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <h5 class="card-title">{{ product.name }}</h5>
+                    <p class="card-text text-muted">{{ product.description }}</p>
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="h4 text-primary mb-0">{{ product.price }}</div>
+                            <small class="text-muted">{{ product.reviews }} reviews</small>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <a href="{{ product.amazon_link }}" target="_blank" class="btn btn-success">
+                                <i class="bi bi-amazon me-2"></i>Buy on Amazon
+                            </a>
+                            <a href="{{ url_for('product_detail', product_id=product.id) }}" class="btn btn-outline-primary">
+                                <i class="bi bi-eye me-2"></i>View Details
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- No Products Message -->
+    <div class="row d-none" id="no-products">
+        <div class="col-12 text-center py-5">
+            <i class="bi bi-search display-1 text-muted"></i>
+            <h3 class="text-muted">No products found</h3>
+            <p class="text-muted">Try adjusting your filter criteria</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterButtons = document.querySelectorAll('[data-filter]');
+    const productItems = document.querySelectorAll('.product-item');
+    const noProducts = document.getElementById('no-products');
+    const productsGrid = document.getElementById('products-grid');
+
+    filterButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const filter = this.getAttribute('data-filter');
+            
+            // Update active button
+            filterButtons.forEach(btn => {
+                btn.classList.remove('active');
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-outline-primary');
+            });
+            
+            this.classList.add('active');
+            this.classList.remove('btn-outline-primary');
+            this.classList.add('btn-primary');
+            
+            // Filter products with animation
+            let visibleCount = 0;
+            productItems.forEach((item, index) => {
+                const category = item.getAttribute('data-category');
+                const shouldShow = filter === 'all' || category === filter;
+                
+                if (shouldShow) {
+                    item.style.display = 'block';
+                    item.style.animationDelay = `${index * 0.1}s`;
+                    item.classList.add('fade-in');
+                    visibleCount++;
+                } else {
+                    item.style.display = 'none';
+                    item.classList.remove('fade-in');
+                }
+            });
+            
+            // Show/hide no products message
+            if (visibleCount === 0) {
+                productsGrid.style.display = 'none';
+                noProducts.classList.remove('d-none');
+            } else {
+                productsGrid.style.display = 'block';
+                noProducts.classList.add('d-none');
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

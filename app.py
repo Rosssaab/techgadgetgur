@@ -546,82 +546,164 @@ def extract_bulk_products():
         products = []
         
         # Amazon uses different selectors for product listings - try them all
-        product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
+        
+        # First try: Octopus card layout (category browse pages)
+        product_containers = soup.find_all('li', {'class': 'octopus-pc-item'})
+        layout_type = "octopus"
+        
+        if not product_containers:
+            # Second try: Standard search results
+            product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
+            layout_type = "search"
         
         if not product_containers:
             product_containers = soup.find_all('div', {'data-asin': True, 'class': lambda x: x and 's-result-item' in x})
+            layout_type = "search"
         
         if not product_containers:
             # Try finding by data-asin attribute (most reliable)
             product_containers = soup.find_all('div', attrs={'data-asin': True, 'data-index': True})
+            layout_type = "search"
         
         if not product_containers:
             # Last resort - any div with data-asin
             product_containers = [div for div in soup.find_all('div', attrs={'data-asin': True}) if div.get('data-asin') and len(div.get('data-asin')) > 5]
+            layout_type = "search"
         
-        logging.info(f"Manual HTML extraction found {len(product_containers)} containers")
+        logging.info(f"Manual HTML extraction found {len(product_containers)} containers using {layout_type} layout")
         
         for container in product_containers[:20]:  # Limit to first 20 products
             try:
                 product_data = {}
                 
-                # Product Name
-                title_elem = container.find('h2') or container.find('span', {'class': 'a-text-normal'})
-                if title_elem:
-                    product_data['name'] = title_elem.get_text().strip()
+                # Extract based on layout type
+                if layout_type == "octopus":
+                    # Octopus layout extraction
+                    
+                    # Product Name - from title attribute or span
+                    link_elem = container.find('a', {'class': 'octopus-pc-item-link'})
+                    if link_elem and link_elem.get('title'):
+                        product_data['name'] = link_elem.get('title').strip()
+                    else:
+                        title_elem = container.find('span', {'class': 'a-size-base a-color-base'})
+                        if title_elem:
+                            product_data['name'] = title_elem.get_text().strip()
+                    
+                    # Price - from a-offscreen
+                    price_elem = container.find('span', {'class': 'a-offscreen'})
+                    if price_elem:
+                        price_text = price_elem.get_text().strip()
+                        if '£' in price_text:
+                            product_data['price'] = price_text
+                    
+                    # Rating - from star icon
+                    rating_elem = container.find('i', {'class': lambda x: x and 'a-icon-star-mini' in x})
+                    if rating_elem:
+                        rating_span = rating_elem.find('span', {'class': 'a-icon-alt'})
+                        if rating_span:
+                            rating_text = rating_span.get_text().strip()
+                            rating_match = re.search(r'(\d+\.?\d*)', rating_text)
+                            if rating_match:
+                                product_data['rating'] = float(rating_match.group(1))
+                    
+                    # Review count
+                    if not 'rating' in product_data:
+                        product_data['rating'] = 4.5
+                    
+                    review_spans = container.find_all('span', {'class': 'a-size-mini a-color-tertiary'})
+                    for span in review_spans:
+                        text = span.get_text().strip().replace(',', '')
+                        if text.isdigit():
+                            product_data['reviews'] = int(text)
+                            break
+                    
+                    if 'reviews' not in product_data:
+                        product_data['reviews'] = 100
+                    
+                    # Image
+                    img_elem = container.find('img', {'class': 'octopus-pc-item-image'})
+                    if img_elem:
+                        img_url = img_elem.get('data-a-hires') or img_elem.get('src')
+                        if img_url:
+                            product_data['image'] = img_url
+                    
+                    # Amazon Link
+                    if link_elem:
+                        href = link_elem.get('href')
+                        if href:
+                            if href.startswith('/'):
+                                product_data['amazon_link'] = f"https://www.amazon.co.uk{href}"
+                            else:
+                                product_data['amazon_link'] = href
+                    
+                    # Description (use name for now)
+                    if 'name' in product_data:
+                        product_data['description'] = product_data['name'][:200]
                 
-                # Price
-                price_whole = container.find('span', {'class': 'a-price-whole'})
-                price_fraction = container.find('span', {'class': 'a-price-fraction'})
-                
-                if price_whole:
-                    whole = price_whole.get_text().strip().replace('.', '')
-                    fraction = price_fraction.get_text().strip() if price_fraction else '00'
-                    product_data['price'] = f"£{whole}.{fraction}"
-                
-                # Rating
-                rating_elem = container.find('span', {'class': 'a-icon-alt'})
-                if rating_elem:
-                    rating_text = rating_elem.get_text().strip()
-                    rating_match = re.search(r'(\d+\.?\d*)', rating_text)
-                    if rating_match:
-                        product_data['rating'] = float(rating_match.group(1))
                 else:
-                    product_data['rating'] = 4.5  # Default
-                
-                # Review count
-                review_elem = container.find('span', {'class': 'a-size-base'})
-                if review_elem:
-                    review_text = review_elem.get_text().strip()
-                    review_match = re.search(r'([\d,]+)', review_text)
-                    if review_match:
-                        product_data['reviews'] = int(review_match.group(1).replace(',', ''))
-                
-                if 'reviews' not in product_data:
-                    product_data['reviews'] = 100  # Default
-                
-                # Image
-                img_elem = container.find('img', {'class': 's-image'})
-                if img_elem:
-                    img_url = img_elem.get('src')
-                    # Try to get higher resolution
-                    if img_url and '_AC_' in img_url:
-                        img_url = re.sub(r'_AC_.*?_', '_AC_SL500_', img_url)
-                    product_data['image'] = img_url
-                
-                # Amazon Link
-                link_elem = container.find('a', {'class': 'a-link-normal'})
-                if link_elem:
-                    href = link_elem.get('href')
-                    if href:
-                        if href.startswith('/'):
-                            product_data['amazon_link'] = f"https://www.amazon.co.uk{href}"
+                    # Standard search layout extraction
+                    # Product Name
+                    title_elem = container.find('h2') or container.find('span', {'class': 'a-text-normal'})
+                    if title_elem:
+                        product_data['name'] = title_elem.get_text().strip()
+                    
+                    # Price
+                    if 'price' not in product_data:
+                        price_whole = container.find('span', {'class': 'a-price-whole'})
+                        price_fraction = container.find('span', {'class': 'a-price-fraction'})
+                        
+                        if price_whole:
+                            whole = price_whole.get_text().strip().replace('.', '')
+                            fraction = price_fraction.get_text().strip() if price_fraction else '00'
+                            product_data['price'] = f"£{whole}.{fraction}"
+                    
+                    # Rating
+                    if 'rating' not in product_data:
+                        rating_elem = container.find('span', {'class': 'a-icon-alt'})
+                        if rating_elem:
+                            rating_text = rating_elem.get_text().strip()
+                            rating_match = re.search(r'(\d+\.?\d*)', rating_text)
+                            if rating_match:
+                                product_data['rating'] = float(rating_match.group(1))
                         else:
-                            product_data['amazon_link'] = href
-                
-                # Description (use product name for now)
-                if 'name' in product_data:
-                    product_data['description'] = product_data['name'][:200]
+                            product_data['rating'] = 4.5  # Default
+                    
+                    # Review count
+                    if 'reviews' not in product_data:
+                        review_elem = container.find('span', {'class': 'a-size-base'})
+                        if review_elem:
+                            review_text = review_elem.get_text().strip()
+                            review_match = re.search(r'([\d,]+)', review_text)
+                            if review_match:
+                                product_data['reviews'] = int(review_match.group(1).replace(',', ''))
+                        
+                        if 'reviews' not in product_data:
+                            product_data['reviews'] = 100  # Default
+                    
+                    # Image
+                    if 'image' not in product_data:
+                        img_elem = container.find('img', {'class': 's-image'})
+                        if img_elem:
+                            img_url = img_elem.get('src')
+                            # Try to get higher resolution
+                            if img_url and '_AC_' in img_url:
+                                img_url = re.sub(r'_AC_.*?_', '_AC_SL500_', img_url)
+                            product_data['image'] = img_url
+                    
+                    # Amazon Link
+                    if 'amazon_link' not in product_data:
+                        link_elem = container.find('a', {'class': 'a-link-normal'})
+                        if link_elem:
+                            href = link_elem.get('href')
+                            if href:
+                                if href.startswith('/'):
+                                    product_data['amazon_link'] = f"https://www.amazon.co.uk{href}"
+                                else:
+                                    product_data['amazon_link'] = href
+                    
+                    # Description (use product name for now)
+                    if 'name' in product_data and 'description' not in product_data:
+                        product_data['description'] = product_data['name'][:200]
                 
                 # Auto-detect category
                 if 'name' in product_data and 'description' in product_data:

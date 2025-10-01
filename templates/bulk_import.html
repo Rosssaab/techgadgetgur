@@ -14,41 +14,103 @@
         </div>
     </div>
 
-    <!-- Instructions -->
+    <!-- Import Method Tabs -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="alert alert-info">
-                <h5 class="alert-heading"><i class="bi bi-info-circle me-2"></i>How to Bulk Import</h5>
-                <ol class="mb-0">
-                    <li>Go to an Amazon UK category page (e.g., Car Electronics, Headphones, etc.)</li>
-                    <li>Press <kbd>Ctrl+U</kbd> (or <kbd>Cmd+Option+U</kbd> on Mac) to view page source</li>
-                    <li>Press <kbd>Ctrl+A</kbd> to select all, then <kbd>Ctrl+C</kbd> to copy</li>
-                    <li>Paste the HTML into the box below</li>
-                    <li>Click "Extract Products" to scan for products</li>
-                    <li>Review the products and select which ones to import</li>
-                </ol>
-            </div>
+            <ul class="nav nav-tabs" id="importTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="auto-tab" data-bs-toggle="tab" data-bs-target="#auto-scrape" type="button" role="tab">
+                        <i class="bi bi-robot me-2"></i>Automatic Scraping (Recommended)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="manual-tab" data-bs-toggle="tab" data-bs-target="#manual-html" type="button" role="tab">
+                        <i class="bi bi-code-square me-2"></i>Manual HTML
+                    </button>
+                </li>
+            </ul>
         </div>
     </div>
 
-    <!-- HTML Input -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0"><i class="bi bi-code-square me-2"></i>Step 1: Paste HTML</h4>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="html-content" class="form-label">Amazon Category Page HTML</label>
-                        <textarea class="form-control font-monospace" id="html-content" rows="8" 
-                                  placeholder="Paste the entire HTML source code here..."></textarea>
-                        <small class="text-muted">The page source should contain product listings</small>
+    <div class="tab-content" id="importTabContent">
+        <!-- Automatic Scraping Tab -->
+        <div class="tab-pane fade show active" id="auto-scrape" role="tabpanel">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="alert alert-success">
+                        <h5 class="alert-heading"><i class="bi bi-magic me-2"></i>Automatic Scraping (Easy Method)</h5>
+                        <ol class="mb-0">
+                            <li>Copy an Amazon UK category page URL</li>
+                            <li>Paste it below and click "Auto-Scrape Products"</li>
+                            <li>Wait while the system automatically extracts products</li>
+                            <li>Review and select products to import</li>
+                        </ol>
+                        <small class="text-muted d-block mt-2">
+                            <strong>Example URL:</strong> https://www.amazon.co.uk/s?k=car+electronics
+                        </small>
                     </div>
-                    <button type="button" class="btn btn-success btn-lg" onclick="extractProducts()">
-                        <i class="bi bi-box-seam me-2"></i>Extract Products
-                    </button>
-                    <div id="extract-status" class="mt-3"></div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header bg-primary text-white">
+                            <h4 class="mb-0"><i class="bi bi-link-45deg me-2"></i>Step 1: Enter Amazon URL</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="amazon-url" class="form-label">Amazon UK Category or Search Page URL</label>
+                                <input type="text" class="form-control" id="amazon-url" 
+                                       placeholder="https://www.amazon.co.uk/s?k=car+electronics">
+                                <small class="text-muted">Must be a valid Amazon.co.uk URL</small>
+                            </div>
+                            <button type="button" class="btn btn-success btn-lg" onclick="autoScrapeProducts()">
+                                <i class="bi bi-magic me-2"></i>Auto-Scrape Products (Up to 20)
+                            </button>
+                            <div id="auto-scrape-status" class="mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manual HTML Tab -->
+        <div class="tab-pane fade" id="manual-html" role="tabpanel">
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="alert alert-info">
+                        <h5 class="alert-heading"><i class="bi bi-info-circle me-2"></i>Manual HTML Method</h5>
+                        <ol class="mb-0">
+                            <li>Go to an Amazon UK category page</li>
+                            <li>Right-click → <strong>Inspect</strong> (or press F12)</li>
+                            <li>In Elements tab, right-click the <code>&lt;html&gt;</code> tag</li>
+                            <li>Select <strong>Copy → Copy outerHTML</strong></li>
+                            <li>Paste the HTML below and click "Extract Products"</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-header bg-primary text-white">
+                            <h4 class="mb-0"><i class="bi bi-code-square me-2"></i>Step 1: Paste HTML</h4>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="html-content" class="form-label">Amazon Category Page HTML</label>
+                                <textarea class="form-control font-monospace" id="html-content" rows="8" 
+                                          placeholder="Paste the entire HTML here..."></textarea>
+                                <small class="text-muted">Use Inspect Element → Copy outerHTML for best results</small>
+                            </div>
+                            <button type="button" class="btn btn-success btn-lg" onclick="extractProducts()">
+                                <i class="bi bi-box-seam me-2"></i>Extract Products
+                            </button>
+                            <div id="extract-status" class="mt-3"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -81,6 +143,40 @@
 </div>
 
 <script>
+function autoScrapeProducts() {
+    const url = document.getElementById('amazon-url').value;
+    const statusDiv = document.getElementById('auto-scrape-status');
+    
+    if (!url || !url.includes('amazon.co.uk')) {
+        statusDiv.innerHTML = '<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>Please enter a valid Amazon UK URL</div>';
+        return;
+    }
+    
+    statusDiv.innerHTML = '<div class="alert alert-info"><span class="spinner-border spinner-border-sm me-2"></span>Launching browser and scraping products... This may take 15-30 seconds.</div>';
+    
+    fetch('{{ url_for("auto_scrape_amazon") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ url: url })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success && data.products) {
+            displayProducts(data.products);
+            statusDiv.innerHTML = `<div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>Successfully scraped ${data.count} products! Review and select below.</div>`;
+            document.getElementById('products-section').style.display = 'block';
+            document.getElementById('products-section').scrollIntoView({ behavior: 'smooth' });
+        } else {
+            statusDiv.innerHTML = `<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>${data.error || 'Failed to scrape products'}</div>`;
+        }
+    })
+    .catch(error => {
+        statusDiv.innerHTML = '<div class="alert alert-danger"><i class="bi bi-x-circle me-2"></i>Network error. Please check your connection and try again.</div>';
+    });
+}
+
 function extractProducts() {
     const html = document.getElementById('html-content').value;
     const statusDiv = document.getElementById('extract-status');

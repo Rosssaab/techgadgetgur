@@ -8,6 +8,9 @@ import requests
 from bs4 import BeautifulSoup
 import re
 import sqlite3
+import asyncio
+from playwright.async_api import async_playwright
+import logging
 
 # Load environment variables
 load_dotenv()
@@ -631,6 +634,189 @@ def extract_bulk_products():
             
     except Exception as e:
         return jsonify({'error': f'Error parsing products: {str(e)}'}), 400
+
+@app.route(f'/{ADMIN_SECRET_PATH}/auto-scrape', methods=['POST'])
+@admin_required
+def auto_scrape_amazon():
+    """Automatically scrape Amazon category page using browser automation"""
+    try:
+        amazon_url = request.json.get('url')
+        if not amazon_url:
+            return jsonify({'error': 'No URL provided'}), 400
+        
+        # Validate Amazon UK URL
+        if 'amazon.co.uk' not in amazon_url:
+            return jsonify({'error': 'Please provide a valid Amazon UK URL'}), 400
+        
+        # Run the async scraping function
+        products = asyncio.run(scrape_amazon_category(amazon_url))
+        
+        if products:
+            return jsonify({'success': True, 'products': products, 'count': len(products)})
+        else:
+            return jsonify({'error': 'No products found. Please check the URL and try again.'}), 400
+            
+    except Exception as e:
+        logging.error(f"Auto-scrape error: {str(e)}")
+        return jsonify({'error': f'Error scraping Amazon: {str(e)}'}), 400
+
+async def scrape_amazon_category(url, max_products=20):
+    """Scrape Amazon category page using Playwright"""
+    products = []
+    
+    try:
+        async with async_playwright() as p:
+            # Launch browser in headless mode
+            browser = await p.chromium.launch(headless=True)
+            context = await browser.new_context(
+                user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                viewport={'width': 1920, 'height': 1080}
+            )
+            page = await context.new_page()
+            
+            # Navigate to Amazon category page
+            await page.goto(url, wait_until='networkidle', timeout=30000)
+            
+            # Wait for products to load
+            await page.wait_for_selector('[data-component-type="s-search-result"]', timeout=10000)
+            
+            # Scroll to load more products
+            for _ in range(3):
+                await page.evaluate('window.scrollBy(0, window.innerHeight)')
+                await asyncio.sleep(0.5)
+            
+            # Get page content
+            content = await page.content()
+            
+            # Close browser
+            await browser.close()
+            
+            # Parse with BeautifulSoup
+            soup = BeautifulSoup(content, 'html.parser')
+            
+            # Find all product containers
+            product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
+            
+            for container in product_containers[:max_products]:
+                try:
+                    product_data = {}
+                    
+                    # Product Name
+                    title_elem = container.find('h2', {'class': 'a-size-mini'})
+                    if not title_elem:
+                        title_elem = container.find('span', {'class': 'a-size-medium'})
+                    if not title_elem:
+                        title_elem = container.find('span', {'class': 'a-size-base-plus'})
+                    
+                    if title_elem:
+                        product_data['name'] = title_elem.get_text().strip()
+                    
+                    # Price - try multiple methods
+                    price = None
+                    
+                    # Method 1: Try a-offscreen (most reliable)
+                    price_elem = container.find('span', {'class': 'a-offscreen'})
+                    if price_elem:
+                        price_text = price_elem.get_text().strip()
+                        price_match = re.search(r'£(\d+\.?\d*)', price_text)
+                        if price_match:
+                            price = f"£{price_match.group(1)}"
+                    
+                    # Method 2: Try whole and fraction
+                    if not price:
+                        price_whole = container.find('span', {'class': 'a-price-whole'})
+                        price_fraction = container.find('span', {'class': 'a-price-fraction'})
+                        
+                        if price_whole:
+                            whole = price_whole.get_text().strip().replace('.', '').replace(',', '')
+                            fraction = price_fraction.get_text().strip() if price_fraction else '00'
+                            price = f"£{whole}.{fraction}"
+                    
+                    if price:
+                        product_data['price'] = price
+                    
+                    # Rating
+                    rating_elem = container.find('span', {'class': 'a-icon-alt'})
+                    if rating_elem:
+                        rating_text = rating_elem.get_text().strip()
+                        rating_match = re.search(r'(\d+\.?\d*)', rating_text)
+                        if rating_match:
+                            product_data['rating'] = float(rating_match.group(1))
+                    
+                    if 'rating' not in product_data:
+                        product_data['rating'] = 4.5  # Default
+                    
+                    # Review count
+                    review_elem = container.find('span', {'class': 'a-size-base', 'dir': 'auto'})
+                    if review_elem:
+                        review_text = review_elem.get_text().strip()
+                        review_match = re.search(r'([\d,]+)', review_text)
+                        if review_match:
+                            product_data['reviews'] = int(review_match.group(1).replace(',', ''))
+                    
+                    if 'reviews' not in product_data:
+                        product_data['reviews'] = 100  # Default
+                    
+                    # Image
+                    img_elem = container.find('img', {'class': 's-image'})
+                    if img_elem:
+                        img_url = img_elem.get('src')
+                        # Try to get higher resolution
+                        if img_url:
+                            if '_AC_' in img_url:
+                                img_url = re.sub(r'_AC_.*?_', '_AC_SL500_', img_url)
+                            elif 'SS' in img_url:
+                                img_url = re.sub(r'_SS\d+_', '_SS500_', img_url)
+                            product_data['image'] = img_url
+                    
+                    # Amazon Link
+                    link_elem = container.find('a', {'class': 'a-link-normal s-no-outline'})
+                    if not link_elem:
+                        link_elem = container.find('a', {'class': 'a-link-normal s-underline-text'})
+                    if not link_elem:
+                        link_elem = container.find('a', href=re.compile(r'/dp/'))
+                    
+                    if link_elem:
+                        href = link_elem.get('href')
+                        if href:
+                            if href.startswith('/'):
+                                product_data['amazon_link'] = f"https://www.amazon.co.uk{href}"
+                            elif not href.startswith('http'):
+                                product_data['amazon_link'] = f"https://www.amazon.co.uk/{href}"
+                            else:
+                                product_data['amazon_link'] = href
+                    
+                    # Description (use product name for now, or extract from bullets)
+                    if 'name' in product_data:
+                        # Try to get description from details
+                        desc_elem = container.find('div', {'class': 'a-section a-spacing-none'})
+                        if desc_elem:
+                            desc_text = desc_elem.get_text().strip()
+                            if desc_text and len(desc_text) > 10:
+                                product_data['description'] = ' '.join(desc_text.split())[:300]
+                        
+                        # Fallback to name
+                        if 'description' not in product_data:
+                            product_data['description'] = product_data['name'][:200]
+                    
+                    # Auto-detect category
+                    if 'name' in product_data and 'description' in product_data:
+                        category = detect_category(product_data['name'], product_data['description'])
+                        product_data['category'] = category or 'Car Accessories'
+                    
+                    # Only add if we have essential data
+                    if all(k in product_data for k in ['name', 'amazon_link', 'image', 'price']):
+                        products.append(product_data)
+                        
+                except Exception as e:
+                    logging.error(f"Error parsing individual product: {str(e)}")
+                    continue
+            
+    except Exception as e:
+        logging.error(f"Playwright error: {str(e)}")
+        raise
+    
+    return products
 
 @app.route('/debug')
 def debug():

@@ -11,6 +11,7 @@ import sqlite3
 import asyncio
 from playwright.async_api import async_playwright
 import logging
+import html
 
 # Load environment variables
 load_dotenv()
@@ -522,7 +523,9 @@ def bulk_import():
         selected_products = request.form.getlist('selected_products')
         if selected_products:
             for product_json in selected_products:
-                product_data = json.loads(product_json)
+                # Unescape HTML entities before parsing JSON
+                unescaped_json = html.unescape(product_json)
+                product_data = json.loads(unescaped_json)
                 add_product(product_data)
             
             flash(f'Successfully imported {len(selected_products)} products!', 'success')

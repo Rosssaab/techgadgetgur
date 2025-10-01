@@ -211,11 +211,29 @@ function extractProducts() {
     });
 }
 
+function escapeHtml(text) {
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+}
+
 function displayProducts(products) {
     const container = document.getElementById('products-list');
     container.innerHTML = '';
     
     products.forEach((product, index) => {
+        // Escape HTML in product data for display
+        const escapedName = escapeHtml(product.name);
+        const escapedDesc = escapeHtml(product.description);
+        
+        // Create a properly escaped JSON value for the checkbox
+        const jsonValue = escapeHtml(JSON.stringify(product));
+        
         const productHtml = `
             <div class="card mb-3">
                 <div class="card-body">
@@ -223,22 +241,22 @@ function displayProducts(products) {
                         <div class="col-md-1">
                             <div class="form-check">
                                 <input class="form-check-input product-checkbox" type="checkbox" 
-                                       name="selected_products" value='${JSON.stringify(product)}' 
+                                       name="selected_products" value="${jsonValue}" 
                                        id="product-${index}" checked onchange="updateCount()">
                             </div>
                         </div>
                         <div class="col-md-2">
-                            <img src="${product.image}" class="img-fluid rounded" alt="${product.name}">
+                            <img src="${product.image}" class="img-fluid rounded" alt="${escapedName}">
                         </div>
                         <div class="col-md-9">
-                            <h6 class="fw-bold">${product.name}</h6>
+                            <h6 class="fw-bold">${escapedName}</h6>
                             <p class="mb-2">
                                 <span class="badge bg-primary">${product.category}</span>
                                 <span class="text-success fw-bold ms-2">${product.price}</span>
                                 <span class="text-warning ms-2">★ ${product.rating}</span>
                                 <span class="text-muted ms-2">(${product.reviews} reviews)</span>
                             </p>
-                            <p class="small text-muted mb-1">${product.description.substring(0, 150)}...</p>
+                            <p class="small text-muted mb-1">${escapedDesc.substring(0, 150)}...</p>
                             <a href="${product.amazon_link}" target="_blank" class="small">
                                 <i class="bi bi-link-45deg"></i>View on Amazon
                             </a>

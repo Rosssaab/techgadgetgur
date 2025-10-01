@@ -1,0 +1,112 @@
+credentials=====================================
+BROWSER AUTOMATION - INSTALLATION GUIDE
+========================================
+
+✅ Changes Committed and Pushed to GitHub!
+
+WHAT'S NEW:
+-----------
+1. Automated browser scraping for bulk imports
+2. Just paste Amazon URL - no more manual HTML copying
+3. Extracts up to 20 products automatically
+4. Much more reliable than manual method
+
+INSTALLATION STEPS:
+-------------------
+
+Step 1: Install Python Dependencies
+------------------------------------
+pip install -r requirements.txt
+
+This will install Playwright (the browser automation library).
+
+
+Step 2: Install Chromium Browser
+---------------------------------
+playwright install chromium
+
+This downloads the Chromium browser (~100MB) that Playwright uses.
+First-time installation only!
+
+
+Step 3: Run Your App
+--------------------
+python app.py
+
+
+HOW TO USE:
+-----------
+
+1. Navigate to: http://localhost:8124/admin/login
+   (Use your admin credentials from .env)
+
+2. Click "Bulk Import" button
+
+3. You'll see TWO tabs:
+   
+   📌 TAB 1: "Automatic Scraping (Recommended)"
+   - Simply paste any Amazon UK URL:
+     Example: https://www.amazon.co.uk/s?k=car+electronics
+   - Click "Auto-Scrape Products"
+   - Wait 15-30 seconds
+   - Review and select products to import
+   
+   📌 TAB 2: "Manual HTML"
+   - Fallback method if automation fails
+   - Use Inspect Element → Copy outerHTML
+
+
+EXAMPLE AMAZON URLS TO TRY:
+---------------------------
+https://www.amazon.co.uk/s?k=car+electronics
+https://www.amazon.co.uk/s?k=bluetooth+headphones
+https://www.amazon.co.uk/s?k=dash+cam
+https://www.amazon.co.uk/s?k=phone+accessories
+
+Any Amazon UK category or search page will work!
+
+
+TROUBLESHOOTING:
+----------------
+
+"playwright not found" error:
+→ pip install playwright
+→ playwright install chromium
+
+"No products found" error:
+→ Make sure URL is amazon.co.uk (not .com)
+→ Try a different Amazon page
+→ Use the Manual HTML tab as backup
+
+Slow performance:
+→ Normal for first run (15-30 seconds)
+→ Browser needs to initialize
+
+
+TECHNICAL DETAILS:
+------------------
+- Uses Playwright for browser automation
+- Runs headless Chromium (no visible window)
+- Extracts: name, price, rating, reviews, image, link
+- Auto-detects product categories
+- Admin-only feature (authentication required)
+
+
+WHAT WAS SAVED TO GIT:
+----------------------
+✓ Updated requirements.txt (added playwright==1.40.0)
+✓ Added auto-scraping route in app.py
+✓ Updated bulk_import.html with tabbed interface
+✓ Created setup documentation
+✓ All changes committed and pushed to GitHub
+
+
+NEXT STEPS:
+-----------
+1. Run: pip install -r requirements.txt
+2. Run: playwright install chromium
+3. Start app: python app.py
+4. Test the auto-scraping feature!
+
+Need help? Check SETUP_BROWSER_AUTOMATION.md for detailed docs.
+

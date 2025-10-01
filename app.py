@@ -545,12 +545,21 @@ def extract_bulk_products():
         # Find all product containers
         products = []
         
-        # Amazon uses different selectors for product listings
+        # Amazon uses different selectors for product listings - try them all
         product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
         
         if not product_containers:
-            # Try alternative selector
-            product_containers = soup.find_all('div', {'class': 's-result-item'})
+            product_containers = soup.find_all('div', {'data-asin': True, 'class': lambda x: x and 's-result-item' in x})
+        
+        if not product_containers:
+            # Try finding by data-asin attribute (most reliable)
+            product_containers = soup.find_all('div', attrs={'data-asin': True, 'data-index': True})
+        
+        if not product_containers:
+            # Last resort - any div with data-asin
+            product_containers = [div for div in soup.find_all('div', attrs={'data-asin': True}) if div.get('data-asin') and len(div.get('data-asin')) > 5]
+        
+        logging.info(f"Manual HTML extraction found {len(product_containers)} containers")
         
         for container in product_containers[:20]:  # Limit to first 20 products
             try:
@@ -713,6 +722,15 @@ async def scrape_amazon_category(url, max_products=20):
             
             # Get page content
             content = await page.content()
+            
+            # Debug: Save screenshot and HTML for troubleshooting
+            try:
+                await page.screenshot(path='debug_screenshot.png')
+                with open('debug_page.html', 'w', encoding='utf-8') as f:
+                    f.write(content)
+                logging.info("Debug files saved: debug_screenshot.png and debug_page.html")
+            except:
+                pass
             
             # Close browser
             await browser.close()

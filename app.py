@@ -670,15 +670,41 @@ async def scrape_amazon_category(url, max_products=20):
             browser = await p.chromium.launch(headless=True)
             context = await browser.new_context(
                 user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                viewport={'width': 1920, 'height': 1080}
+                viewport={'width': 1920, 'height': 1080},
+                locale='en-GB',
+                timezone_id='Europe/London'
             )
             page = await context.new_page()
             
             # Navigate to Amazon category page
-            await page.goto(url, wait_until='networkidle', timeout=30000)
+            await page.goto(url, wait_until='domcontentloaded', timeout=30000)
             
-            # Wait for products to load
-            await page.wait_for_selector('[data-component-type="s-search-result"]', timeout=10000)
+            # Wait a bit for JavaScript to render
+            await asyncio.sleep(2)
+            
+            # Try multiple selectors - Amazon uses different ones
+            selectors_to_try = [
+                '[data-component-type="s-search-result"]',
+                'div.s-result-item[data-asin]',
+                'div[data-component-type="s-search-result"]',
+                '.s-result-item',
+                '[cel_widget_id*="MAIN-SEARCH_RESULTS"]'
+            ]
+            
+            selector_found = None
+            for selector in selectors_to_try:
+                try:
+                    await page.wait_for_selector(selector, timeout=5000)
+                    selector_found = selector
+                    logging.info(f"Found products with selector: {selector}")
+                    break
+                except:
+                    continue
+            
+            if not selector_found:
+                # If no selector works, just wait and get content
+                logging.warning("No standard selector found, using page content")
+                await asyncio.sleep(3)
             
             # Scroll to load more products
             for _ in range(3):
@@ -694,22 +720,36 @@ async def scrape_amazon_category(url, max_products=20):
             # Parse with BeautifulSoup
             soup = BeautifulSoup(content, 'html.parser')
             
-            # Find all product containers
+            # Find all product containers - try multiple methods
             product_containers = soup.find_all('div', {'data-component-type': 's-search-result'})
+            
+            # Fallback: Try other selectors
+            if not product_containers:
+                product_containers = soup.find_all('div', {'data-asin': True, 'class': lambda x: x and 's-result-item' in x})
+            
+            if not product_containers:
+                product_containers = soup.find_all('div', attrs={'data-asin': True})
+            
+            logging.info(f"Found {len(product_containers)} product containers")
             
             for container in product_containers[:max_products]:
                 try:
                     product_data = {}
                     
-                    # Product Name
-                    title_elem = container.find('h2', {'class': 'a-size-mini'})
+                    # Product Name - try multiple selectors
+                    title_elem = container.find('h2')
                     if not title_elem:
                         title_elem = container.find('span', {'class': 'a-size-medium'})
                     if not title_elem:
                         title_elem = container.find('span', {'class': 'a-size-base-plus'})
+                    if not title_elem:
+                        title_elem = container.find('a', {'class': 'a-link-normal'})
                     
                     if title_elem:
-                        product_data['name'] = title_elem.get_text().strip()
+                        # Get text from element or its children
+                        name_text = title_elem.get_text().strip()
+                        if name_text and len(name_text) > 5:
+                            product_data['name'] = name_text
                     
                     # Price - try multiple methods
                     price = None
